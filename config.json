@@ -1,0 +1,31 @@
+{
+  "photo_roots": [
+    "C:\\Users\\peng\\Workspace\\PycharmWorkSpace\\photo\\file",
+    "D:\\Root\\Study\\摄影相关\\自己拍摄的照片"
+  ],
+  "cache_db": "data/metadata.db",
+  "extensions": [
+    ".jpg",
+    ".jpeg",
+    ".jpe",
+    ".cr2",
+    ".cr3",
+    ".nef",
+    ".arw",
+    ".srf",
+    ".sr2",
+    ".dng",
+    ".raf",
+    ".orf",
+    ".rw2",
+    ".pef",
+    ".srw",
+    ".tif",
+    ".tiff",
+    ".heic",
+    ".heif"
+  ],
+  "workers": 0,
+  "web_host": "127.0.0.1",
+  "web_port": 8765
+}

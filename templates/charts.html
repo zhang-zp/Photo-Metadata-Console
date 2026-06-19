@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图表分析 · Photo Metadata</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --bg-panel: #111111;
+      --bg-elevated: #161616;
+      --border: #2a2a2a;
+      --border-light: #3a3a3a;
+      --text: #e8e8e8;
+      --text-dim: #888888;
+      --text-muted: #555555;
+      --bar: #6a6a6a;
+      --bar-dim: #2e2e2e;
+      --accent: #ff6b1a;
+      --shadow: 0 1px 0 rgba(255,255,255,0.04), 0 4px 12px rgba(0,0,0,0.45);
+      --font-title: "Space Grotesk", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", Consolas, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .shell { max-width: 1400px; margin: 0 auto; padding: 24px 20px 56px; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    h1 {
+      font-family: var(--font-title);
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .subtitle { color: var(--text-dim); font-size: 11px; margin-top: 4px; }
+    .nav { display: flex; gap: 0; border: 1px solid var(--border); }
+    .nav a {
+      font-family: var(--font-title);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 8px 16px;
+      color: var(--text-dim);
+      text-decoration: none;
+      border-right: 1px solid var(--border);
+      transition: color 0.15s, background 0.15s;
+    }
+    .nav a:last-child { border-right: none; }
+    .nav a:hover { color: var(--accent); background: var(--bg-elevated); }
+    .nav a.active { color: var(--text); background: var(--bg-panel); }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+    }
+    .kpi .lbl {
+      font-family: var(--font-title);
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+    }
+    .kpi .val { font-size: 18px; margin-top: 4px; }
+    .kpi .hint { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      min-height: 200px;
+    }
+    .panel.wide { grid-column: 1 / -1; }
+    .panel-head {
+      font-family: var(--font-title);
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .panel-head span { color: var(--text-muted); font-size: 10px; font-weight: 400; }
+    .panel-body { padding: 14px; position: relative; }
+    .panel-body svg { display: block; width: 100%; overflow: visible; }
+    .empty {
+      padding: 40px;
+      text-align: center;
+      color: var(--text-muted);
+      font-family: var(--font-title);
+    }
+    .tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-light);
+      padding: 6px 10px;
+      font-size: 11px;
+      z-index: 100;
+      display: none;
+      box-shadow: var(--shadow);
+      max-width: 240px;
+    }
+    .tooltip strong { font-family: var(--font-title); display: block; margin-bottom: 2px; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin-top: 10px;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+    .legend i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 4px;
+      vertical-align: middle;
+      background: var(--bar);
+    }
+    @media (max-width: 960px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div>
+        <h1>拍摄习惯 · 图表分析</h1>
+        <p class="subtitle" id="meta-line">加载中…</p>
+      </div>
+      <nav class="nav">
+        <a href="/">数据表</a>
+        <a href="/charts" class="active">图表分析</a>
+      </nav>
+    </header>
+
+    <div class="kpi-row" id="kpi-row"></div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">焦段分布 <span>全画幅等效 mm</span></div>
+        <div class="panel-body" id="chart-focal"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">ISO 分布</div>
+        <div class="panel-body" id="chart-iso"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">光圈分布</div>
+        <div class="panel-body" id="chart-aperture"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">快门分布</div>
+        <div class="panel-body" id="chart-shutter"></div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel">
+        <div class="panel-head">拍摄模式</div>
+        <div class="panel-body" id="chart-mode"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">文件类型</div>
+        <div class="panel-body" id="chart-filetype"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">测光模式</div>
+        <div class="panel-body" id="chart-metering"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">按月拍摄量</div>
+        <div class="panel-body" id="chart-month"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">按星期</div>
+        <div class="panel-body" id="chart-weekday"></div>
+      </div>
+    </div>
+
+    <div class="panel wide" style="margin-bottom:16px">
+      <div class="panel-head">一天中的拍摄时段 <span>24h</span></div>
+      <div class="panel-body" id="chart-hour"></div>
+    </div>
+
+    <div class="panel wide" style="margin-bottom:16px">
+      <div class="panel-head">拍摄热力图 <span>星期 × 小时</span></div>
+      <div class="panel-body" id="chart-heatmap"></div>
+      <div class="legend" style="padding:0 14px 14px">
+        <span><i style="background:#1a1a1a"></i>少</span>
+        <span><i style="background:#555"></i></span>
+        <span><i style="background:#999"></i></span>
+        <span><i style="background:#ddd"></i>多</span>
+        <span style="margin-left:8px">悬停查看详情</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">镜头使用</div>
+        <div class="panel-body" id="chart-lens"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">曝光关系 <span>光圈 × 快门 · 点大小=ISO</span></div>
+        <div class="panel-body" id="chart-scatter"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const tip = $("tooltip");
+
+    function showTip(html, x, y) {
+      tip.innerHTML = html;
+      tip.style.display = "block";
+      const r = tip.getBoundingClientRect();
+      let left = x + 12, top = y + 12;
+      if (left + r.width > window.innerWidth - 8) left = x - r.width - 8;
+      if (top + r.height > window.innerHeight - 8) top = y - r.height - 8;
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    }
+    function hideTip() { tip.style.display = "none"; }
+
+    function barGray(pct) {
+      const v = Math.max(0, Math.min(100, pct));
+      const g = Math.round(40 + v * 1.8);
+      return `rgb(${g},${g},${g})`;
+    }
+
+    function renderHBar(container, data, opts = {}) {
+      if (!data || !data.length) {
+        container.innerHTML = '<div class="empty">无数据</div>';
+        return;
+      }
+      const max = Math.max(...data.map(d => d.count));
+      const rowH = opts.rowH || 22;
+      const padL = opts.padL || 88;
+      const padR = 44;
+      const h = data.length * rowH + 8;
+      const w = container.clientWidth || 400;
+      const barW = w - padL - padR;
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("height", h);
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+      data.forEach((d, i) => {
+        const y = i * rowH + 4;
+        const bw = max ? (d.count / max) * barW : 0;
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.style.cursor = "default";
+
+        const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        label.setAttribute("x", 0);
+        label.setAttribute("y", y + 14);
+        label.setAttribute("fill", "#888");
+        label.setAttribute("font-size", "11");
+        label.setAttribute("font-family", "JetBrains Mono, monospace");
+        label.textContent = (d.label || "").slice(0, 14);
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", padL);
+        rect.setAttribute("y", y + 2);
+        rect.setAttribute("width", Math.max(bw, d.count ? 2 : 0));
+        rect.setAttribute("height", 14);
+        rect.setAttribute("fill", barGray(d.pct || 0));
+        rect.setAttribute("data-base", barGray(d.pct || 0));
+
+        const cnt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        cnt.setAttribute("x", padL + barW + 6);
+        cnt.setAttribute("y", y + 14);
+        cnt.setAttribute("fill", "#555");
+        cnt.setAttribute("font-size", "10");
+        cnt.setAttribute("font-family", "JetBrains Mono, monospace");
+        cnt.textContent = `${d.count} · ${d.pct}%`;
+
+        const onEnter = (e) => {
+          rect.setAttribute("fill", "#ff6b1a");
+          showTip(`<strong>${d.label}</strong>${d.count} 张 · ${d.pct}%`, e.clientX, e.clientY);
+        };
+        const onLeave = () => {
+          rect.setAttribute("fill", rect.getAttribute("data-base"));
+          hideTip();
+        };
+        g.addEventListener("mouseenter", onEnter);
+        g.addEventListener("mousemove", onEnter);
+        g.addEventListener("mouseleave", onLeave);
+
+        g.append(label, rect, cnt);
+        svg.append(g);
+      });
+      container.innerHTML = "";
+      container.append(svg);
+    }
+
+    function renderDonut(container, data, opts = {}) {
+      if (!data || !data.length) {
+        container.innerHTML = '<div class="empty">无数据</div>';
+        return;
+      }
+      const total = data.reduce((s, d) => s + d.count, 0) || 1;
+      const size = 160;
+      const cx = size / 2 + 20, cy = size / 2 + 10, r = 52, ir = 34;
+      let angle = -Math.PI / 2;
+      const shades = ["#e0e0e0", "#a8a8a8", "#787878", "#505050", "#303030", "#1a1a1a"];
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("height", size + 40);
+      svg.setAttribute("viewBox", `0 0 ${size + 160} ${size + 40}`);
+
+      data.forEach((d, i) => {
+        const slice = (d.count / total) * Math.PI * 2;
+        const a1 = angle, a2 = angle + slice;
+        angle = a2;
+        const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+        const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+        const ix1 = cx + ir * Math.cos(a2), iy1 = cy + ir * Math.sin(a2);
+        const ix2 = cx + ir * Math.cos(a1), iy2 = cy + ir * Math.sin(a1);
+        const large = slice > Math.PI ? 1 : 0;
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        const dPath = [
+          `M ${x1} ${y1}`, `A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`,
+          `L ${ix1} ${iy1}`, `A ${ir} ${ir} 0 ${large} 0 ${ix2} ${iy2}`, "Z"
+        ].join(" ");
+        path.setAttribute("d", dPath);
+        const fill = shades[i % shades.length];
+        path.setAttribute("fill", fill);
+        path.setAttribute("stroke", "#0a0a0a");
+        path.setAttribute("stroke-width", "1");
+        path.style.cursor = "default";
+        path.addEventListener("mouseenter", e => {
+          path.setAttribute("fill", "#ff6b1a");
+          showTip(`<strong>${d.label}</strong>${d.count} 张 · ${d.pct}%`, e.clientX, e.clientY);
+        });
+        path.addEventListener("mousemove", e => showTip(`<strong>${d.label}</strong>${d.count} 张 · ${d.pct}%`, e.clientX, e.clientY));
+        path.addEventListener("mouseleave", () => { path.setAttribute("fill", fill); hideTip(); });
+        svg.append(path);
+      });
+
+      const center = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      center.setAttribute("x", cx);
+      center.setAttribute("y", cy + 4);
+      center.setAttribute("text-anchor", "middle");
+      center.setAttribute("fill", "#e8e8e8");
+      center.setAttribute("font-size", "16");
+      center.setAttribute("font-family", "JetBrains Mono, monospace");
+      center.textContent = total;
+      svg.append(center);
+
+      const legX = size + 36;
+      data.forEach((d, i) => {
+        const ly = 18 + i * 18;
+        const sq = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        sq.setAttribute("x", legX);
+        sq.setAttribute("y", ly - 9);
+        sq.setAttribute("width", 8);
+        sq.setAttribute("height", 8);
+        sq.setAttribute("fill", shades[i % shades.length]);
+        const tx = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        tx.setAttribute("x", legX + 14);
+        tx.setAttribute("y", ly);
+        tx.setAttribute("fill", "#888");
+        tx.setAttribute("font-size", "10");
+        tx.setAttribute("font-family", "JetBrains Mono, monospace");
+        tx.textContent = `${d.label}  ${d.pct}%`;
+        svg.append(sq, tx);
+      });
+
+      container.innerHTML = "";
+      container.append(svg);
+    }
+
+    function renderVBar(container, data, opts = {}) {
+      if (!data || !data.length) {
+        container.innerHTML = '<div class="empty">无数据</div>';
+        return;
+      }
+      const max = Math.max(...data.map(d => d.count), 1);
+      const n = data.length;
+      const w = container.clientWidth || 500;
+      const h = opts.height || 140;
+      const pad = { t: 8, b: 28, l: 8, r: 8 };
+      const barGap = 2;
+      const barW = Math.max(4, (w - pad.l - pad.r - barGap * (n - 1)) / n);
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("height", h);
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+      data.forEach((d, i) => {
+        const bh = ((d.count / max) * (h - pad.t - pad.b)) || 0;
+        const x = pad.l + i * (barW + barGap);
+        const y = h - pad.b - bh;
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", x);
+        rect.setAttribute("y", y);
+        rect.setAttribute("width", barW);
+        rect.setAttribute("height", Math.max(bh, d.count ? 2 : 0));
+        rect.setAttribute("fill", barGray(d.pct || (d.count / max * 100)));
+        rect.addEventListener("mouseenter", e => {
+          rect.setAttribute("fill", "#ff6b1a");
+          showTip(`<strong>${d.label}</strong>${d.count} 张 · ${d.pct != null ? d.pct + '%' : ''}`, e.clientX, e.clientY);
+        });
+        rect.addEventListener("mousemove", e => showTip(`<strong>${d.label}</strong>${d.count} 张`, e.clientX, e.clientY));
+        rect.addEventListener("mouseleave", () => {
+          rect.setAttribute("fill", barGray(d.pct || (d.count / max * 100)));
+          hideTip();
+        });
+
+        const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        lbl.setAttribute("x", x + barW / 2);
+        lbl.setAttribute("y", h - 6);
+        lbl.setAttribute("text-anchor", "middle");
+        lbl.setAttribute("fill", "#555");
+        lbl.setAttribute("font-size", opts.labelSize || "8");
+        lbl.setAttribute("font-family", "JetBrains Mono, monospace");
+        lbl.textContent = (d.short || d.label || "").slice(0, opts.labelMax || 8);
+
+        svg.append(rect, lbl);
+      });
+      container.innerHTML = "";
+      container.append(svg);
+    }
+
+    function renderHeatmap(container, grid, maxCount) {
+      if (!grid || !grid.length) {
+        container.innerHTML = '<div class="empty">无数据</div>';
+        return;
+      }
+      const days = ["一", "二", "三", "四", "五", "六", "日"];
+      const cell = 14, gap = 2;
+      const padL = 28, padT = 20;
+      const w = padL + 24 * (cell + gap);
+      const h = padT + 7 * (cell + gap) + 8;
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("height", h);
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+      days.forEach((d, i) => {
+        const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        t.setAttribute("x", 0);
+        t.setAttribute("y", padT + i * (cell + gap) + cell - 2);
+        t.setAttribute("fill", "#555");
+        t.setAttribute("font-size", "9");
+        t.textContent = d;
+        svg.append(t);
+      });
+
+      for (let hour = 0; hour < 24; hour += 3) {
+        const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        t.setAttribute("x", padL + hour * (cell + gap));
+        t.setAttribute("y", 12);
+        t.setAttribute("fill", "#555");
+        t.setAttribute("font-size", "8");
+        t.textContent = `${hour}h`;
+        svg.append(t);
+      }
+
+      grid.forEach(cellData => {
+        const { weekday, hour, count, weekday_label } = cellData;
+        const x = padL + hour * (cell + gap);
+        const y = padT + weekday * (cell + gap);
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", x);
+        rect.setAttribute("y", y);
+        rect.setAttribute("width", cell);
+        rect.setAttribute("height", cell);
+        const intensity = maxCount ? count / maxCount : 0;
+        const g = Math.round(26 + intensity * 200);
+        rect.setAttribute("fill", count ? `rgb(${g},${g},${g})` : "#141414");
+        rect.setAttribute("stroke", "#2a2a2a");
+        rect.setAttribute("stroke-width", "0.5");
+        if (count) {
+          rect.addEventListener("mouseenter", e => {
+            rect.setAttribute("stroke", "#ff6b1a");
+            rect.setAttribute("stroke-width", "1.5");
+            showTip(`<strong>${weekday_label} ${hour}:00</strong>${count} 张`, e.clientX, e.clientY);
+          });
+          rect.addEventListener("mousemove", e => showTip(`<strong>${weekday_label} ${hour}:00</strong>${count} 张`, e.clientX, e.clientY));
+          rect.addEventListener("mouseleave", () => {
+            rect.setAttribute("stroke", "#2a2a2a");
+            rect.setAttribute("stroke-width", "0.5");
+            hideTip();
+          });
+        }
+        svg.append(rect);
+      });
+
+      container.innerHTML = "";
+      container.append(svg);
+    }
+
+    function renderScatter(container, points) {
+      if (!points || !points.length) {
+        container.innerHTML = '<div class="empty">无数据</div>';
+        return;
+      }
+      const w = container.clientWidth || 400;
+      const h = 220;
+      const pad = { l: 36, r: 12, t: 12, b: 28 };
+      const isos = points.map(p => p.iso);
+      const maxIso = Math.max(...isos);
+
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("height", h);
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+      const xLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      xLabel.setAttribute("x", w / 2);
+      xLabel.setAttribute("y", h - 4);
+      xLabel.setAttribute("text-anchor", "middle");
+      xLabel.setAttribute("fill", "#555");
+      xLabel.setAttribute("font-size", "9");
+      xLabel.textContent = "光圈 f/";
+      svg.append(xLabel);
+
+      const yLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      yLabel.setAttribute("x", 10);
+      yLabel.setAttribute("y", h / 2);
+      yLabel.setAttribute("fill", "#555");
+      yLabel.setAttribute("font-size", "9");
+      yLabel.setAttribute("transform", `rotate(-90 10 ${h/2})`);
+      yLabel.textContent = "快门 log";
+      svg.append(yLabel);
+
+      const apertures = points.map(p => p.aperture);
+      const minA = Math.min(...apertures) * 0.9;
+      const maxA = Math.max(...apertures) * 1.1;
+      const shutters = points.map(p => Math.log10(Math.max(p.shutter_seconds, 0.0001)));
+      const minS = Math.min(...shutters);
+      const maxS = Math.max(...shutters);
+
+      points.forEach(p => {
+        const x = pad.l + ((p.aperture - minA) / (maxA - minA || 1)) * (w - pad.l - pad.r);
+        const sy = Math.log10(Math.max(p.shutter_seconds, 0.0001));
+        const y = h - pad.b - ((sy - minS) / (maxS - minS || 1)) * (h - pad.t - pad.b);
+        const r = 3 + (p.iso / maxIso) * 8;
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", x);
+        c.setAttribute("cy", y);
+        c.setAttribute("r", r);
+        c.setAttribute("fill", "#666");
+        c.setAttribute("fill-opacity", "0.65");
+        c.setAttribute("stroke", "#333");
+        c.addEventListener("mouseenter", e => {
+          c.setAttribute("fill", "#ff6b1a");
+          c.setAttribute("stroke", "#ff6b1a");
+          const sh = p.shutter_seconds >= 1 ? `${p.shutter_seconds}s` : `1/${Math.round(1/p.shutter_seconds)}`;
+          showTip(`<strong>f/${p.aperture} · ${sh}</strong>ISO ${p.iso} · ${p.focal_length_mm || "?"}mm · ${p.shooting_mode || "-"}`, e.clientX, e.clientY);
+        });
+        c.addEventListener("mousemove", e => {
+          const sh = p.shutter_seconds >= 1 ? `${p.shutter_seconds}s` : `1/${Math.round(1/p.shutter_seconds)}`;
+          showTip(`<strong>f/${p.aperture} · ${sh}</strong>ISO ${p.iso}`, e.clientX, e.clientY);
+        });
+        c.addEventListener("mouseleave", () => {
+          c.setAttribute("fill", "#666");
+          c.setAttribute("stroke", "#333");
+          hideTip();
+        });
+        svg.append(c);
+      });
+
+      container.innerHTML = "";
+      container.append(svg);
+    }
+
+    function renderKPI(summary) {
+      const items = [
+        { lbl: "总照片", val: summary.total_files, hint: `有效 EXIF ${summary.with_exif}` },
+        { lbl: "JPEG", val: summary.jpeg_count },
+        { lbl: "RAW", val: summary.raw_count },
+        { lbl: "中位 ISO", val: summary.median_iso ?? "—" },
+        { lbl: "中位焦段", val: summary.median_focal_mm ? summary.median_focal_mm + "mm" : "—", hint: "等效" },
+        { lbl: "中位光圈", val: summary.avg_aperture ? "f/" + summary.avg_aperture : "—" },
+        { lbl: "常用机身", val: (summary.top_model || "—").replace(/_/g, " ") },
+      ];
+      $("kpi-row").innerHTML = items.map(it => `
+        <div class="kpi">
+          <div class="lbl">${it.lbl}</div>
+          <div class="val">${it.val}</div>
+          ${it.hint ? `<div class="hint">${it.hint}</div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    async function load() {
+      const [statsRes, matrixRes] = await Promise.all([
+        fetch("/api/stats"),
+        fetch("/api/exposure-matrix"),
+      ]);
+      const stats = await statsRes.json();
+      const matrix = await matrixRes.json();
+      const s = stats.summary;
+      const d = stats.distributions;
+
+      $("meta-line").textContent =
+        `${s.with_exif} 张有效样本 · ${s.focal_length_note || ""} · 悬停查看占比`;
+
+      renderKPI(s);
+      renderHBar($("chart-focal"), d.focal_length);
+      renderHBar($("chart-iso"), d.iso);
+      renderHBar($("chart-aperture"), d.aperture);
+      renderHBar($("chart-shutter"), d.shutter);
+      renderDonut($("chart-mode"), d.shooting_mode);
+      renderDonut($("chart-filetype"), d.file_type);
+      renderDonut($("chart-metering"), d.metering_mode);
+      renderVBar($("chart-month"), (d.month || []).map(m => ({
+        ...m, short: m.label.slice(2),
+      })), { labelMax: 7, height: 150 });
+      renderVBar($("chart-weekday"), d.weekday, { height: 130, labelSize: 10 });
+      renderVBar($("chart-hour"), (d.hour_of_day || []).filter((_, i) => i % 2 === 0).map(h => ({
+        ...h, short: h.label.slice(0, 2),
+      })), { height: 120, labelSize: 8 });
+      renderHeatmap($("chart-heatmap"), stats.heatmap?.weekday_hour, stats.heatmap?.max_count || 0);
+      renderHBar($("chart-lens"), (d.lens || []).map(l => ({
+        ...l, label: l.label.replace("NIKKOR ", "").slice(0, 22),
+      })));
+      renderScatter($("chart-scatter"), matrix.points);
+    }
+
+    load();
+    window.addEventListener("resize", () => load());
+  </script>
+</body>
+</html>
